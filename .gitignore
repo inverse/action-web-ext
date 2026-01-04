@@ -1,2 +1,2 @@
-!node_modules
-test/extension/web-ext-artifacts
+/node_modules/
+/test/extension/web-ext-artifacts

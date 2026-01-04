@@ -6,6 +6,8 @@ web-ext GitHub Action
 This action allows you to run a few [mozilla/web-ext](https://github.com/mozilla/web-ext) commands
 useful during add-on development. It supports `lint`, `build` and `sign`.
 
+**Note:** This action bundles the code with esbuild while keeping packages external, with the bundled output committed to the repository in `dist/` folder.
+
 Generally you can use these inputs:
 
 * `cmd`: The command to run (lint, build, sign)

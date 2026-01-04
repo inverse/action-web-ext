@@ -9,8 +9,6 @@ import fs from "fs";
 import JSZip from "jszip";
 import webExt from "web-ext";
 import { consoleStream } from "web-ext/util/logger";
-import { signAddon as signAddonV5 } from "../node_modules/web-ext/lib/util/submit-addon.js";
-import { signAddon as signAddonV4 } from "sign-addon";
 
 import * as github from "@actions/github";
 import * as core from "@actions/core";
@@ -189,60 +187,28 @@ export default class WebExtAction {
     let result;
     let uploadUuid;
     try {
-      if (this.options.apiUrlPrefix.includes("v5")) {
-        result = await signAddonV5({
-          apiKey: this.options.apiKey,
-          apiSecret: this.options.apiSecret,
-          amoBaseUrl: this.options.apiUrlPrefix,
-          validationCheckTimeout: this.options.timeout,
-          approvalCheckTimeout: this.options.timeout,
-          id: id,
-          xpiPath: this.options.sourceDir,
-          downloadDir: this.options.artifactsDir,
-          channel: this.options.channel,
-          savedUploadUuidPath: path.join(tmpdir, ".amo-upload-uuid"),
-          metaDataJson: metaDataJson,
-          submissionSource: this.options.sourceCode,
-          userAgentString: "kewisch/action-web-ext",
-        });
+      result = await webExt.cmd.sign({
+        apiKey: this.options.apiKey,
+        apiSecret: this.options.apiSecret,
+        apiUrlPrefix: this.options.apiUrlPrefix,
+        timeout: this.options.timeout,
+        id: id,
+        artifactsDir: this.options.artifactsDir,
+        channel: this.options.channel,
+        amoMetadata: metaDataJson,
+        uploadSourceCode: this.options.sourceCode,
+      }, {
+        shouldExitProgram: false,
+      });
 
-        try {
-          uploadUuid = JSON.parse(await fs.promises.readFile(path.join(tmpdir, ".amo-upload-uuid"), { encoding: "utf-8" }));
-        } catch (e) {
-          console.warn("Could not parse amo-upload-uuid file:", e);
+      // Try to read upload UUID if it was saved
+      try {
+        let uuidPath = path.join(tmpdir, ".amo-upload-uuid");
+        if (await fs.promises.access(uuidPath).then(() => true, () => false)) {
+          uploadUuid = JSON.parse(await fs.promises.readFile(uuidPath, { encoding: "utf-8" }));
         }
-      } else if (this.options.apiUrlPrefix.includes("v4")) {
-        if (this.options.approvalNotes) {
-          throw new Error("Approval notes cannot be submitted in API v4");
-        }
-        if (this.options.releaseNotes) {
-          throw new Error("Release notes cannot be submitted in API v4");
-        }
-        if (this.options.metaDataFile) {
-          throw new Error("Metadata cannot be submitted in API v4");
-        }
-        if (this.options.sourceCode) {
-          throw new Error("Source code cannot be submitted in API v4");
-        }
-        if (this.options.license || this.options.licenseFile) {
-          throw new Error("License cannot bet set in API v4");
-        }
-
-        result = await signAddonV4({
-          xpiPath: this.options.sourceDir,
-          id: id,
-          version: manifest.version,
-          apiKey: this.options.apiKey,
-          apiSecret: this.options.apiSecret,
-          apiUrlPrefix: this.options.apiUrlPrefix,
-          verbose: this.options.verbose,
-          channel: this.options.channel,
-          timeout: this.options.timeout,
-          downloadDir: this.options.artifactsDir,
-          disableProgressBar: true,
-        });
-      } else {
-        throw new Error("Only API v5 and v4 are supported, you provided " + this.options.apiUrlPrefix);
+      } catch (e) {
+        // Upload UUID is optional
       }
     } catch (e) {
       if (
